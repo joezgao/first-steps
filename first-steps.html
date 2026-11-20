@@ -126,7 +126,7 @@ button{font:500 13px/1 var(--sans);letter-spacing:.02em;border:0;border-radius:9
   text-shadow:0 0 3px #000,0 0 6px #000,0 0 10px #000}
 .tags.on span{opacity:1}
 .tags .lt{color:rgba(217,242,126,.72)}
-.fallback{position:fixed;inset:0;display:none;place-items:center;color:var(--dim);font-size:14px;padding:32px;text-align:center}
+.fallback{position:fixed;inset:0;display:none;place-items:center;color:var(--dim);font-size:14px;padding:32px;text-align:center}.fallback{z-index:50;background:#000 url(og.png) center 42%/contain no-repeat;place-items:end center;padding-bottom:max(28px,7vh);text-shadow:0 0 12px #000,0 0 4px #000}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:720px){
   header{padding:18px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));flex-direction:column;gap:4px}
@@ -256,7 +256,7 @@ button{font:500 13px/1 var(--sans);letter-spacing:.02em;border:0;border-radius:9
 <div class="fallback" id="fallback">This piece needs WebGL, which this browser has turned off.</div>
 
 <script src="first-steps-data.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" defer></script>
+<script src="vendor/three.min.js" defer></script>
 <script>
 // The model and three.js are deferred so the words above paint first; both have run by DOMContentLoaded.
 document.addEventListener("DOMContentLoaded", () => {
