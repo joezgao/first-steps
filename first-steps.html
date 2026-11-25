@@ -748,7 +748,11 @@ function setValue(on) {
   colourDirty = true;
 }
 $('scrub').addEventListener('input', (e) => setCkpt(+e.target.value, true));
-$('learn').addEventListener('click', () => setLearning(!learning));
+// The auto-run relabels this button 'Watch it learn' -> 'Stop' at 2.6 s. A visitor who read the old label and
+// clicks just after would stop the very thing they asked for, so a click in the 1.5 s after an automatic
+// relabel keeps learning on. Keys (L, Space) are deliberate and unaffected.
+let autoLabelAt = -1e9;
+$('learn').addEventListener('click', () => { if (performance.now() - autoLabelAt < 1500 && learning) return; setLearning(!learning); });
 $('pause').addEventListener('click', () => setPlaying(!playing));
 $('wants').addEventListener('click', () => setWants(!wantsOn));
 $('value').addEventListener('click', () => setValue(valueTarget === 0));
@@ -947,7 +951,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 setPlaying(playing);
 setCkpt(0);
 renderLive();
-if (!REDUCED) setTimeout(() => { if (!userMoved && ci === 0 && !learning && playing) setLearning(true); }, 2600);
+if (!REDUCED) setTimeout(() => { if (!userMoved && ci === 0 && !learning && playing) { setLearning(true); autoLabelAt = performance.now(); } }, 2600);
 requestAnimationFrame(frame);
 requestAnimationFrame(() => $('tags').classList.add('on'));
 
