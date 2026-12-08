@@ -140,7 +140,7 @@ button{font:500 13px/1 var(--sans);letter-spacing:.02em;border:0;border-radius:9
   .caption{font-size:12.5px;line-height:1.55}
   .caption span{display:inline}
   .caption .wide{display:none}
-  .meta{text-align:left;white-space:normal;font-size:10.5px;display:flex;gap:0 12px;flex-wrap:wrap;align-items:baseline}
+  .meta{text-align:left;white-space:normal;font-size:11px;display:flex;gap:0 12px;flex-wrap:wrap;align-items:baseline}
   .meta .wide{display:none}
   .made{margin-top:0}
   .dock{padding:0 max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));gap:10px}
@@ -148,9 +148,12 @@ button{font:500 13px/1 var(--sans);letter-spacing:.02em;border:0;border-radius:9
   .stats{font-size:11px;margin-top:4px}
   .stats .wide{display:none}
   .scrub{gap:8px}
-  .end{font-size:9.5px;letter-spacing:.06em}
+  /* nothing that carries information goes below 11px on a phone */
+  .end{font-size:11px;letter-spacing:.04em}
   #curve{height:42px}
-  .clegend{gap:4px 10px;font-size:9.5px}
+  .clegend{gap:2px 10px;font-size:11px;letter-spacing:.01em;flex-wrap:wrap}
+  .ticks span{font-size:11px}
+  .tags span{font-size:11px;letter-spacing:.08em}
   .clegend .wide,.clegend .pct{display:none}
   .controls{gap:7px;margin-top:8px}
   button{padding:10px 13px;font-size:12.5px}
@@ -183,7 +186,7 @@ button{font:500 13px/1 var(--sans);letter-spacing:.02em;border:0;border-radius:9
   h1{font-size:25px;margin-bottom:6px}
   .caption{font-size:12px;line-height:1.5}
   .caption span{display:inline}
-  .meta{position:fixed;top:14px;right:max(24px,env(safe-area-inset-right));font-size:10.5px;display:block;text-align:right;white-space:nowrap}
+  .meta{position:fixed;top:14px;right:max(24px,env(safe-area-inset-right));font-size:11px;display:block;text-align:right;white-space:nowrap}
   .meta .wide{display:none}
   .made{margin-top:2px}
   .dock{right:auto;width:calc(var(--colw) + var(--padl));padding:0 0 max(12px,env(safe-area-inset-bottom)) var(--padl);align-items:stretch;gap:8px}
@@ -192,9 +195,11 @@ button{font:500 13px/1 var(--sans);letter-spacing:.02em;border:0;border-radius:9
   .stats{font-size:11px;margin-top:2px}
   .stats .wide{display:none}
   .scrub{width:100%;gap:8px}
-  .end{font-size:9.5px;letter-spacing:.06em}
+  .end{font-size:11px;letter-spacing:.04em}
   #curve{height:28px}
-  .clegend{font-size:9.5px;gap:4px 10px}
+  .clegend{font-size:11px;gap:4px 8px;letter-spacing:0}
+  .ticks span{font-size:11px}
+  .tags span{font-size:11px;letter-spacing:.08em}
   .clegend .wide,.clegend .pct{display:none}
   .controls{justify-content:flex-start;gap:7px;margin-top:6px}
   button{padding:10px 13px;font-size:12.5px}
@@ -760,7 +765,11 @@ function setValue(on) {
   colourDirty = true;
 }
 $('scrub').addEventListener('input', (e) => setCkpt(+e.target.value, true));
-$('learn').addEventListener('click', () => setLearning(!learning));
+// The auto-run relabels this button 'Watch it learn' -> 'Stop' at 2.6 s. A visitor who read the old label and
+// clicks just after would stop the very thing they asked for, so a click in the 1.5 s after an automatic
+// relabel keeps learning on. Keys (L, Space) are deliberate and unaffected.
+let autoLabelAt = -1e9;
+$('learn').addEventListener('click', () => { if (performance.now() - autoLabelAt < 1500 && learning) return; setLearning(!learning); });
 $('pause').addEventListener('click', () => setPlaying(!playing));
 $('wants').addEventListener('click', () => setWants(!wantsOn));
 $('value').addEventListener('click', () => setValue(valueTarget === 0));
@@ -959,7 +968,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 setPlaying(playing);
 setCkpt(0);
 renderLive();
-if (!REDUCED) setTimeout(() => { if (!userMoved && ci === 0 && !learning && playing) setLearning(true); }, 2600);
+if (!REDUCED) setTimeout(() => { if (!userMoved && ci === 0 && !learning && playing) { setLearning(true); autoLabelAt = performance.now(); } }, 2600);
 requestAnimationFrame(frame);
 requestAnimationFrame(() => $('tags').classList.add('on'));
 
