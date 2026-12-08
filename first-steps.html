@@ -502,7 +502,7 @@ function makeTrail() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((E.tMax + 1) * 3), 3));
   g.setDrawRange(0, 0);
-  const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: RUN_COL.clone(), transparent: true, opacity: 0.5, depthWrite: false, fog: true }));
+  const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: RUN_COL.clone(), transparent: true, opacity: 0.5, depthWrite: false, fog: true, blending: THREE.AdditiveBlending }));
   l.frustumCulled = false; scene.add(l);
   // a small cross on the rim where this try went into the pit; it stays with the trail, and fades with it next round
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
@@ -524,12 +524,15 @@ function setTrail(l, path) {
   for (let i = 0; i < path.length; i++) { const [x, y] = path[i]; a[i * 3] = x * S; a[i * 3 + 1] = ground(x, y) * S + 0.05; a[i * 3 + 2] = -y * S; }
   l.geometry.attributes.position.needsUpdate = true; l.geometry.setDrawRange(0, path.length);
 }
+// long exposure: each creature keeps its last GH finished tries as fading light; during "Watch it learn" the
+// exposure carries across checkpoints, so one picture shows it go from falling in to walking to the light
+const GH = 7, GH_FADE = 0.66;
 const agents = [];
 for (let i = 0; i < NA; i++) {
   const body = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ color: 0xf4f4ec, transparent: true }));
   const glow = sprite(0xffffff, 0.42, 0.9);
   scene.add(body); scene.add(glow);
-  agents.push({ body, glow, trail: makeTrail(), ghost: makeTrail(), p: [0, 0], prev: [0, 0], path: [], out: 0, t: 0, end: 0, done: true, vis: 0 });
+  agents.push({ body, glow, trail: makeTrail(), ghosts: Array.from({ length: GH }, makeTrail), p: [0, 0], prev: [0, 0], path: [], out: 0, t: 0, end: 0, done: true, vis: 0 });
 }
 function placeAgent(g, x, y, lift, alpha, scale) {
   g.body.position.set(x * S, ground(x, y) * S + 0.1 + lift, -y * S);
@@ -552,15 +555,18 @@ function renderLive() {
   $('live').innerHTML = t.tries === 0 ? '<span>Live in your browser: first tries running…</span>' :
     `Live here: <span>${t.tries}</span> ${t.tries === 1 ? 'try' : 'tries'}, <i class="ok"></i><span>${t.light}</span> reached the light, <i class="x">×</i><span>${t.pit}</span> fell in${t.time ? `, <span>${t.time}</span> ran out of time` : ''}`;
 }
-function fadeGhosts() {
+function fadeGhosts() {   // the finished try becomes the newest ghost; the oldest is reused as the next live trail
   for (const g of agents) {
-    const done = g.trail, old = g.ghost;
-    g.ghost = done; g.trail = old;
-    g.ghost.material.opacity = 0.2; g.ghost.userData.mark.material.opacity = 0.32;
+    const old = g.ghosts.pop();
+    g.ghosts.unshift(g.trail); g.trail = old;
+    g.ghosts.forEach((l, k) => {
+      const f = 0.4 * GH_FADE ** k;
+      l.material.opacity = (l.userData.base || 0.5) * f; l.userData.mark.material.opacity = 0.8 * f;
+    });
     g.trail.geometry.setDrawRange(0, 0); g.trail.userData.mark.visible = false;
   }
 }
-function clearTrails() { for (const g of agents) for (const l of [g.trail, g.ghost]) { l.geometry.setDrawRange(0, 0); l.userData.mark.visible = false; } }
+function clearTrails() { for (const g of agents) for (const l of [g.trail, ...g.ghosts]) { l.geometry.setDrawRange(0, 0); l.userData.mark.visible = false; } }
 function startRound(fresh) {
   if (fresh) clearTrails(); else fadeGhosts();
   for (const g of agents) {
@@ -576,7 +582,7 @@ function staticRound(fresh) {   // paused or reduced motion: compute one round i
     const ep = runEpisode(n, rand);
     g.path = ep.path; g.out = ep.out; g.done = true; g.end = 99;
     g.p = ep.path[ep.path.length - 1]; g.prev = g.p;
-    g.trail.material.color.copy(ep.out === 1 ? OK_COL : NO_COL); g.trail.material.opacity = ep.out === 1 ? 0.8 : 0.5;
+    g.trail.material.color.copy(ep.out === 1 ? OK_COL : NO_COL); g.trail.material.opacity = g.trail.userData.base = ep.out === 1 ? 0.8 : 0.5;
     setTrail(g.trail, g.path); record(ep.out);
     if (ep.out === 2) markFall(g.trail, g.p[0], g.p[1]);
     placeAgent(g, g.p[0], g.p[1], 0, ep.out === 0 ? 0.6 : 0, 1);
@@ -592,14 +598,14 @@ function stepAll() {
     g.t++; g.path.push(g.p.slice()); setTrail(g.trail, g.path);
     if (out || g.t >= E.tMax) {
       g.out = out; g.done = true; g.end = simT;
-      g.trail.material.color.copy(out === 1 ? OK_COL : NO_COL); g.trail.material.opacity = out === 1 ? 0.8 : 0.5;
+      g.trail.material.color.copy(out === 1 ? OK_COL : NO_COL); g.trail.material.opacity = g.trail.userData.base = out === 1 ? 0.8 : 0.5;
       if (out === 1) lightPulse = 1;
       if (out === 2) { rimPulse = 1; markFall(g.trail, g.p[0], g.p[1]); }
       record(out);
     }
   }
 }
-function setCkpt(i, fromUser) {
+function setCkpt(i, fromUser, keep) {   // keep: the tour moving on, so the exposure carries over
   i = Math.max(0, Math.min(NC - 1, i | 0));
   if (fromUser && learning) setLearning(false);
   const changed = i !== ci; ci = i;
@@ -607,7 +613,7 @@ function setCkpt(i, fromUser) {
   renderCkpt();
   if (changed || roundState === 'idle') {
     resetTally();
-    if (playing) startRound(true); else staticRound(true);
+    if (playing) startRound(!keep); else staticRound(!keep);
   }
   ckptSince = simT;
 }
@@ -886,7 +892,7 @@ function frame(now) {
     const tailDone = agents.every((g) => simT - g.end > 0.9);
     if (roundState === 'static' || (tailDone && simT - roundEnd > 0.6)) {
       const nxt = TOUR.find((i) => i > ci);
-      if (learning && simT - ckptSince > 1.2 && nxt !== undefined) { setCkpt(nxt); if (ci === NC - 1) setLearning(false); }
+      if (learning && simT - ckptSince > 1.2 && nxt !== undefined) { setCkpt(nxt, false, true); if (ci === NC - 1) setLearning(false); }
       else startRound();
     }
   }
