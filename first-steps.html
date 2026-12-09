@@ -750,9 +750,13 @@ function setPlaying(on) {
   if (on && roundState !== 'run') startRound();
   if (!on && learning) setLearning(false);
 }
-function setLearning(on) {
-  learning = on;
-  const b = $('learn'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Stop' : 'Watch it learn';
+// auto = the 2.6 s auto-run. It starts learning but leaves the button as 'Watch it learn', so the label always
+// describes what the visitor's click will do: their first click adopts the run (button becomes 'Stop') instead of
+// stopping it, however long they read first. Only a click on 'Stop' stops it.
+let autoRun = false;
+function setLearning(on, auto = false) {
+  learning = on; autoRun = on && auto;
+  const b = $('learn'); b.setAttribute('aria-pressed', String(on && !auto)); b.textContent = on && !auto ? 'Stop' : 'Watch it learn';
   if (on) { if (ci === NC - 1) setCkpt(0); if (!playing) setPlaying(true); ckptSince = simT; }
 }
 function setWants(on) {
@@ -765,11 +769,8 @@ function setValue(on) {
   colourDirty = true;
 }
 $('scrub').addEventListener('input', (e) => setCkpt(+e.target.value, true));
-// The auto-run relabels this button 'Watch it learn' -> 'Stop' at 2.6 s. A visitor who read the old label and
-// clicks just after would stop the very thing they asked for, so a click in the 1.5 s after an automatic
-// relabel keeps learning on. Keys (L, Space) are deliberate and unaffected.
-let autoLabelAt = -1e9;
-$('learn').addEventListener('click', () => { if (performance.now() - autoLabelAt < 1500 && learning) return; setLearning(!learning); });
+const toggleLearn = () => setLearning(autoRun || !learning);
+$('learn').addEventListener('click', toggleLearn);
 $('pause').addEventListener('click', () => setPlaying(!playing));
 $('wants').addEventListener('click', () => setWants(!wantsOn));
 $('value').addEventListener('click', () => setValue(valueTarget === 0));
@@ -781,7 +782,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'w') setWants(!wantsOn);
   else if (k === 'v') setValue(valueTarget === 0);
-  else if (k === 'l') setLearning(!learning);
+  else if (k === 'l') toggleLearn();
   else if (k === 'h') setPanel(!panel.classList.contains('on'));
   else if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); setPlaying(!playing); }
   else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && tag !== 'BUTTON') { e.preventDefault(); setCkpt(ci + (e.key === 'ArrowRight' ? 1 : -1), true); }
@@ -968,7 +969,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 setPlaying(playing);
 setCkpt(0);
 renderLive();
-if (!REDUCED) setTimeout(() => { if (!userMoved && ci === 0 && !learning && playing) { setLearning(true); autoLabelAt = performance.now(); } }, 2600);
+if (!REDUCED) setTimeout(() => { if (!userMoved && ci === 0 && !learning && playing) setLearning(true, true); }, 2600);
 requestAnimationFrame(frame);
 requestAnimationFrame(() => $('tags').classList.add('on'));
 
